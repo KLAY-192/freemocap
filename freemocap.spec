@@ -99,28 +99,9 @@ hiddenimports.extend([
     'skellytracker.trackers.brightest_point_tracker',
 ])
 
-# ── NVIDIA CUDA runtime (bundled so users don't need a system CUDA install) ──
-# skellytracker's rtmpose_detector does `find_spec("nvidia")` +
-# `nvidia_root.glob("*/bin")` at runtime to discover CUDA libraries.
-#
-# `onnxruntime_providers_cuda.dll` imports exactly five CUDA libraries. All five
-# must be bundled or the provider DLL fails to load, ONNX Runtime silently drops
-# CUDAExecutionProvider from its list, and every model runs on CPU (~1-2 fps
-# instead of ~20). Verified against the provider DLL's PE import table:
-#   cublas64_12.dll + cublaslt64_12.dll  <- nvidia.cublas       (737 MB)
-#   cudart64_12.dll                      <- nvidia.cuda_runtime  (11 MB)
-#   cudnn64_9.dll                        <- nvidia.cudnn       (1006 MB)
-#   cufft64_11.dll                       <- nvidia.cufft        (275 MB)
-#
-# Excluded — imported by neither the CUDA provider nor its transitive deps:
-#   nvidia.cuda_nvrtc   (179 MB) — runtime NVRTC compilation
-#   nvidia.nvjitlink     (84 MB) — JIT linker
-#
-# Skipped entirely for CPU-only builds (`FREEMOCAP_BUILD_VARIANT=cpu`, set by
-# the CI matrix's `variant` axis) — those envs never install the `nvidia.*`
-# packages in the first place, since `uv sync --extra cpu` pulls
-# skellytracker[all-cpu] instead of [all-cuda].
-build_variant = os.environ.get('FREEMOCAP_BUILD_VARIANT', 'cuda').lower()
+# ── Optional NVIDIA CUDA runtime (only for explicit CUDA builds) ──
+# Windows Intel/AMD builds use ONNX Runtime DirectML and do not bundle CUDA.
+build_variant = os.environ.get('FREEMOCAP_BUILD_VARIANT', 'directml').lower()
 if build_variant == 'cuda':
     for nvidia_subpkg in [
         'nvidia.cublas',
@@ -135,10 +116,12 @@ if build_variant == 'cuda':
             hiddenimports.extend(nv_hidden)
         except Exception as e:
             print(f"[freemocap.spec] WARNING: could not collect '{nvidia_subpkg}' "
-                  f"— GPU acceleration may not work in the frozen build. ({e})")
+                  f"— CUDA acceleration may not work in the frozen build. ({e})")
+elif build_variant == 'directml':
+    print("[freemocap.spec] DirectML build — no NVIDIA CUDA runtime bundled.")
 else:
     print(f"[freemocap.spec] FREEMOCAP_BUILD_VARIANT={build_variant} — "
-          f"skipping NVIDIA CUDA runtime bundling (CPU-only build).")
+          "building without NVIDIA CUDA runtime.")
 
 # ── onnxruntime (GPU build — only DLLs + capi bindings; exclude dev tools) ──
 binaries.extend(collect_dynamic_libs('onnxruntime'))

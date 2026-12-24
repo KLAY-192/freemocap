@@ -3,85 +3,55 @@ sidebar_position: 4
 title: GPU & ONNX Setup
 ---
 
-import { AiGeneratedBanner, Tip } from '@freemocap/skellydocs';
-
-<AiGeneratedBanner />
-
 # GPU & ONNX Runtime Setup
 
-FreeMoCap uses ONNX Runtime for GPU-accelerated pose detection via RTMPose. GPU acceleration significantly improves realtime pipeline throughput — especially with multiple cameras. The models and execution-provider selection are implemented in [SkellyTracker](https://freemocap.github.io/skellytracker/guides/gpu-setup); FreeMoCap configures them through the pipeline.
+FreeMoCap can run pose estimation with ONNX Runtime on the CPU or, where supported, through a GPU execution provider. GPU acceleration is optional: the CPU backend remains the compatibility fallback.
 
-## How GPU Detection Works
+## Windows with Intel graphics
 
-On startup, the Python backend (`freemocap/app/app.py`) detects system capabilities:
+The Windows source-install default in this fork uses **ONNX Runtime DirectML**. DirectML is Microsoft's Windows GPU interface and can use supported Intel, AMD, and NVIDIA graphics devices without CUDA. Intel UHD support and performance depend on the exact GPU generation, driver, model operators, and available graphics memory.
 
-- **NVIDIA GPUs**: queried via `nvidia-smi`
-- **AMD GPUs**: detected via ROCm
-- **Apple Silicon**: MPS / CoreML detection
-- **ONNX Runtime**: checks available execution providers (CUDA, TensorRT, CoreML, DirectML, CPU)
+To install the Windows DirectML dependencies explicitly:
 
-The detected capabilities are logged at startup and influence which execution providers are available for pipeline configuration.
-
-## Supported Execution Providers
-
-| Provider | Hardware | Notes |
-|---|---|---|
-| **CUDA** | NVIDIA GPU | Default for NVIDIA GPUs. Requires CUDA toolkit + cuDNN. |
-| **TensorRT** | NVIDIA GPU | Optimized inference engine. 1-3 min compilation on first run, cached thereafter. Higher throughput than CUDA. |
-| **CoreML** | Apple Silicon (M1/M2/M3) | Apple Neural Engine acceleration on macOS. |
-| **DirectML** | Any GPU (Windows) | Windows GPU abstraction layer. Works with AMD, Intel, and NVIDIA. |
-| **CPU** | Any | Always available as fallback. |
-
-## Configuration
-
-### Realtime Pipeline
-
-GPU inference mode is configured in the `RealtimeSkeletonInferenceNodeConfig`:
-
-```python
-# Centralized GPU mode (one CUDA context, batched inference)
-RealtimeSkeletonInferenceNodeConfig(
-    use_centralized_inference=True,
-    execution_provider="cuda",       # or "trt", "coreml", "directml"
-    on_provider_missing="fallback",  # fall back to CPU if GPU unavailable
-)
+```powershell
+uv sync --no-default-groups --group directml
 ```
 
-When `use_centralized_inference=True`, a single `RealtimeSkeletonInferenceNode` handles skeleton detection for all cameras in one batched ONNX session — avoiding per-camera GPU context overhead.
+If DirectML cannot initialize, select the CPU backend:
 
-### Inline Mode (Per-Camera)
+```powershell
+uv sync --no-default-groups --group cpu
+```
 
-When `use_centralized_inference=False`, each `CameraNode` builds its own skeleton `Tracker` (via `tracker_factory`) and runs it inline. This per-camera fallback uses more GPU memory and gives up batching, but has no inter-camera dependency — useful for CPU-bound or single-camera setups.
+The CPU backend is the reliable fallback and does not require NVIDIA software.
 
-## GPU OOM Recovery
+## Other platforms and NVIDIA
 
-The `RealtimeSkeletonInferenceNode` handles GPU out-of-memory errors gracefully:
+- **Windows Intel/AMD/NVIDIA:** DirectML (Windows source default in this fork).
+- **Windows/Linux NVIDIA:** CUDA remains available as an explicit build/install option.
+- **macOS/Linux without CUDA:** CPU backend.
+- **Any supported platform:** CPU fallback.
 
-1. Catches `MemoryError` during inference
-2. Destroys the current ONNX session
-3. Rebuilds the session (up to 3 retries)
-4. Skips the affected frame and continues with the next
+Only one ONNX Runtime backend should be installed in an environment at a time. Do not combine CPU, CUDA, and DirectML extras.
 
-This prevents a single OOM event from killing the entire pipeline.
+## Verify the active execution providers
 
-## Performance Considerations
+Run:
 
-| Mode | GPU Memory | Latency | Best for |
-|---|---|---|---|
-| Centralized GPU (CUDA) | Lower (one session) | Lower (batched) | 3+ cameras, production use |
-| Centralized GPU (TensorRT) | Lowest (optimized) | Lowest (compiled) | 4+ cameras, sustained recording |
-| Inline GPU | Higher (N sessions) | Higher (per-camera) | 1-2 cameras, quick setup |
-| CPU only | N/A | Highest | Testing, fallback |
+```powershell
+uv run python -c "import onnxruntime as ort; print(ort.get_available_providers())"
+```
 
-## Troubleshooting
+A DirectML-capable installation should list `DmlExecutionProvider`; a CPU installation should list `CPUExecutionProvider`. A provider appearing in this list does not guarantee every model operation will run on the GPU. Check application logs and use CPU if DirectML initialization or model execution fails.
 
-**"ONNX Runtime not finding CUDA"**
-→ Ensure CUDA toolkit and cuDNN are installed and on `PATH`. The bundled PyInstaller executable includes CUDA DLLs.
+## Lightweight settings for integrated graphics
 
-**"TensorRT compilation hangs"**
-→ First run compiles TRT engines (1-3 min). Subsequent runs use cached engines. If it hangs indefinitely, switch to CUDA provider.
+For laptops with integrated graphics and shared memory:
 
-**"GPU OOM with many cameras"**
-→ Reduce camera resolution, switch to centralized GPU mode, or use a GPU with more VRAM.
+- Start with one camera and a modest capture resolution.
+- Use a lower preview frame rate while configuring the scene.
+- Avoid running multiple inference sessions per camera when centralized inference is available.
+- Close other GPU-heavy applications.
+- Use CPU mode if DirectML causes instability or excessive shared-memory use.
 
-<Tip shortInfo="GPU setup is automated in the bundled release — the PyInstaller spec includes CUDA DLLs. Manual GPU setup is only needed for development installs from source." />
+DirectML is an optional acceleration path, not a promise of higher speed on every Intel UHD generation. Benchmark the same recording in both modes before choosing the default for a particular machine.

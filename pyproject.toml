@@ -34,7 +34,8 @@ dependencies = [
 # group below; dependency-groups aren't part of a package's published metadata,
 # so this is the only channel pip users have):
 #   pip install freemocap[cuda]   (Windows/Linux, NVIDIA GPU acceleration)
-#   pip install freemocap[cpu]    (macOS, or Windows/Linux without a supported GPU)
+#   pip install freemocap[cpu]    (portable CPU backend)
+#   pip install freemocap[directml] (Windows Intel/AMD/NVIDIA GPU via DirectML)
 [project.optional-dependencies]
 cuda = ["skellytracker[all-cuda]"]
 cpu = ["skellytracker[all-cpu]"]
@@ -64,9 +65,8 @@ packages = ["freemocap"]
       "sys_platform == 'linux' and platform_machine == 'x86_64'",
       "sys_platform == 'win32' and platform_machine == 'AMD64'",
   ]
-  # Plain `uv sync` always installs a working skellytracker via the "tracker-default"
-  # group below, which platform-switches between CUDA (Windows/Linux) and CPU
-  # (macOS) automatically. To force a specific variant regardless of platform —
+  # Plain `uv sync` installs DirectML on Windows and CPU on macOS/Linux via the
+  # "tracker-default" group below. To force a specific variant regardless of platform —
   # e.g. the CI build matrix building a CPU installer on a Windows/Linux runner —
   # bypass the default and pick a group explicitly:
   #   uv sync --no-default-groups --group cuda
@@ -161,7 +161,7 @@ push = true
 cuda = ["skellytracker[all-cuda]"]
 cpu = ["skellytracker[all-cpu]"]
 # Platform-switched default used by plain `uv sync` (via [tool.uv] default-groups):
-# CUDA on Windows/Linux, CPU on macOS — mirrors the old sys_platform-marker setup.
+# DirectML on Windows, CPU on macOS/Linux.
 tracker-default = [
     # Intel/AMD/other Windows GPUs use ONNX Runtime DirectML; unsupported devices
     # fall back to CPU at runtime. macOS/Linux use the portable CPU backend.

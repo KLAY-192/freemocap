@@ -38,6 +38,8 @@ dependencies = [
 [project.optional-dependencies]
 cuda = ["skellytracker[all-cuda]"]
 cpu = ["skellytracker[all-cpu]"]
+directml = ["skellytracker[all-directml]; sys_platform == 'win32'"]
+directml = ["skellytracker[all-directml]; sys_platform == 'win32'"]
 
 [tool.uv.sources]
 skellycam = { git = "https://github.com/freemocap/skellycam", branch = "main" }
@@ -161,8 +163,10 @@ cpu = ["skellytracker[all-cpu]"]
 # Platform-switched default used by plain `uv sync` (via [tool.uv] default-groups):
 # CUDA on Windows/Linux, CPU on macOS — mirrors the old sys_platform-marker setup.
 tracker-default = [
-    "skellytracker[all-cuda]; sys_platform != 'darwin'",
-    "skellytracker[all-cpu]; sys_platform == 'darwin'",
+    # Intel/AMD/other Windows GPUs use ONNX Runtime DirectML; unsupported devices
+    # fall back to CPU at runtime. macOS/Linux use the portable CPU backend.
+    "skellytracker[all-directml]; sys_platform == 'win32'",
+    "skellytracker[all-cpu]; sys_platform != 'win32'",
 ]
 pyceres = [
     "pyceres>=2.5",

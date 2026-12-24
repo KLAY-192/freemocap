@@ -40,7 +40,6 @@ dependencies = [
 cuda = ["skellytracker[all-cuda]"]
 cpu = ["skellytracker[all-cpu]"]
 directml = ["skellytracker[all-directml]; sys_platform == 'win32'"]
-directml = ["skellytracker[all-directml]; sys_platform == 'win32'"]
 
 [tool.uv.sources]
 skellycam = { git = "https://github.com/freemocap/skellycam", branch = "main" }
@@ -160,6 +159,7 @@ push = true
 # exactly one via --group (see the default-groups note under [tool.uv] above).
 cuda = ["skellytracker[all-cuda]"]
 cpu = ["skellytracker[all-cpu]"]
+directml = ["skellytracker[all-directml]; sys_platform == 'win32'"]
 # Platform-switched default used by plain `uv sync` (via [tool.uv] default-groups):
 # DirectML on Windows, CPU on macOS/Linux.
 tracker-default = [

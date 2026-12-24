@@ -248,7 +248,7 @@ jobs:
       # CUDA variant (Windows/Linux GPU only):     uv sync --group cuda →
       #               skellytracker[all-cuda] (onnxruntime-gpu + NVIDIA CUDA stack).
       - name: Install dependencies (CPU variant)
-        if: "!matrix.install-gpu"
+        if: matrix.variant == 'cpu'
         shell: bash
         run: |
           echo "=== CPU BUILD — skellytracker[all-cpu] (onnxruntime CPU, zero NVIDIA packages) ==="

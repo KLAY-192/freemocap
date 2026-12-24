@@ -70,8 +70,8 @@ packages = ["freemocap"]
   # bypass the default and pick a group explicitly:
   #   uv sync --no-default-groups --group cuda
   #   uv sync --no-default-groups --group cpu
-  # (--no-default-groups is required — cuda and cpu both ship skellytracker with a
-  # different onnxruntime backend and can't coexist on disk, see the rtmlib note below.)
+  # (--no-default-groups is required — cuda, cpu, and directml ship mutually exclusive
+  # ONNX Runtime backends and cannot coexist in one environment.)
   default-groups = ["tracker-default"]
   override-dependencies = [
       "numpy>=2.3.4,<2.5",  # <2.5: NumPy 2.5 changed ScalarT internals, breaking beartype's NDArray introspection
